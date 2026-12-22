@@ -30,6 +30,7 @@ jobs:
           unzip -q "$bin.zip"
           mv "$bin" godot
           chmod +x godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
           unzip -qj "$tpl" 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.4.1.stable"
       - name: Export Overtime under its own URL
         run: |
