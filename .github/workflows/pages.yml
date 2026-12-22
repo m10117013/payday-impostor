@@ -1,0 +1,54 @@
+name: Publish Godot and original game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Godot 4.4.1 and Web templates
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable
+          bin=Godot_v4.4.1-stable_linux.x86_64
+          tpl=Godot_v4.4.1-stable_export_templates.tpz
+          for f in SHA512-SUMS.txt "$bin.zip" "$tpl"; do
+            curl -fsSL --retry 3 "$base/$f" -o "$f"
+          done
+          sha512sum -c --ignore-missing SHA512-SUMS.txt
+          unzip -q "$bin.zip"
+          mv "$bin" godot
+          chmod +x godot
+          unzip -qj "$tpl" 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+      - name: Export Overtime under its own URL
+        run: |
+          set -euo pipefail
+          mkdir -p site/overtime
+          cp index.html site/
+          unzip -q Overtime.zip -d game
+          "$RUNNER_TEMP/godot" --headless --path game --import
+          "$RUNNER_TEMP/godot" --headless --path game --export-release Web "$PWD/site/overtime/index.html"
+          for ext in html js wasm pck; do test -s "site/overtime/index.$ext"; done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
