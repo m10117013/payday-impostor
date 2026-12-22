@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>發薪日前｜PAYDAY IMPOSTOR</title>
+<style>
+*{box-sizing:border-box}body{background:#0d1019;color:#eaeaf2;font:15px/1.6 system-ui;margin:0}main{max-width:1120px;margin:auto;padding:3vh 3%}header,nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:10px}h1,h2,p{margin:0}h1{letter-spacing:.12em;font-size:clamp(24px,4vw,38px)}small,b,em{font:bold 13px monospace;letter-spacing:.06em;color:#a6aecb}b{color:#c1fa82}em{color:#ff897c}nav{padding:14px 0;border-top:1px solid #393c50;margin-top:16px;flex-wrap:wrap}section{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}article,aside,dialog{background:#191e2d;border:1px solid #383e54;padding:16px;color:inherit}aside{display:flex;flex-direction:column;gap:12px}#city{display:block;width:100%;background:linear-gradient(#756eb4,#ffae91)}#floor{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:repeating-linear-gradient(130deg,#30334c 0 25px,#292e43 25px 50px)}button{color:inherit;background:#282f45;cursor:pointer;font:bold 15px system-ui;border:1px solid #515b78;padding:11px;transition:.15s}button:hover:enabled,button.active{border-color:#c1fa82;color:#c1fa82;box-shadow:inset 0 0 0 1px #c1fa82}button:disabled{opacity:.5;cursor:default}#floor button{padding:4px 0 9px;background:#1c2032}svg{display:block;width:100%}.flex>*{flex:1}.green,.green:hover:enabled{background:#c1fa82;color:#171f16;border-color:#c1fa82}.red{color:#ff9183;border-color:#b25757}#brief{padding:14px 0 0}#notes{flex:1;background:#0d111c;padding:12px;font-size:14px;line-height:1.8}#notes div+div{border-top:1px dashed #363b50;margin-top:9px;padding-top:9px}footer{color:#aeb4cd;margin-top:12px;font-size:13px}dialog{width:min(440px,93%);padding:25px}dialog::backdrop{background:#070916df}dialog p{margin:15px 0;white-space:pre-line}dialog h2{color:#c1fa82}.end h2{color:#ff7069;font:900 42px monospace}.head{animation:bob 2.4s steps(2) infinite}.blink{animation:blink 3s infinite}@keyframes bob{50%{transform:translateY(2px)}}@keyframes blink{94%{opacity:1}96%{opacity:0}}@media(max-width:720px){section{grid-template-columns:1fr;gap:8px}article,aside{padding:10px}#floor{padding:6px;gap:6px}#floor svg{max-height:96px}main{padding-top:10px}nav{margin-top:8px;padding:8px 0}aside{gap:8px}small{font-size:11px}}
+</style>
+<main><header><div><b>PAYDAY / IMPOSTOR</b><h1>發薪日前</h1></div><button onclick="help()">員工手冊 ↗</button></header>
+<nav id="bar"></nav>
+<section><article><svg id="city" viewBox="0 0 560 86"></svg><div id="floor"></div><p id="brief"></p></article>
+<aside><small>SECURITY　/　私人調查筆記</small><h2 id="who"></h2><div class="flex"><button id="peek" onclick="inspect(0)">偷看螢幕</button><button id="watch" onclick="inspect(1)">觀察行為</button></div>
+<div id="notes"></div><button class="green" id="work" onclick="codeTask()"></button><div class="flex"><button class="red" onclick="report()">向 HR 舉報</button><button onclick="report(true)">直接下班</button></div></aside></section>
+<footer>選取座位調查，每次新調查或工作消耗 1 格。結束當天前記得交件。誤報 +2、漏報 +1、未交件 +1，風險達 3 就會被取代。</footer></main>
+<dialog id="modal"><h2 id="heading"></h2><p id="body"></p><div class="flex" id="choices"></div></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const names=['阿哲','小葵','老林','米娜'],roles=['後端','產品設計','測試','前端']
+const cases=[
+['鍵盤幽靈','有人雙手離開鍵盤，電腦卻持續收到實體按鍵訊號。','USB 鍵盤每秒輸入 9 個字元','只有 CI 自動列印測試結果','兩手各端一碗熱湯','坐在桌前敲鍵盤','修掉登入閃退'],
+['消失的臉','門禁鏡頭只拍到有人戴著紙袋頭套。誰戴著頭套卻通過了臉部辨識？','本機臉部辨識成功，已解鎖','使用密碼解鎖','整顆頭套著不透明紙袋','正對鏡頭整理瀏海','修復推播重送'],
+['第二張嘴','晨會有人閉著嘴，耳麥卻錄到了本人在報進度。','耳麥直播中，聲紋符合本人','麥克風靜音，正在播放錄音','緊閉雙唇，嘴上還貼著膠帶','一邊說話一邊比手勢','排查記憶體洩漏'],
+['不在場證明','機房停用遠端連線。有人出現在茶水間，同一秒卻在座位按下指紋鍵。','桌機指紋鍵收到本人指紋','排程備份完成','在茶水間撿散落的咖啡豆','右手食指放在桌機指紋鍵上','合併緊急修正'],
+['最後一次打卡','有人已經把你的職位寫進履歷。找出拔掉電源後仍在運算的桌機，這批機器沒有電池。','本機 CPU 即時負載 99%，秒數跳動','監視器只拍到黑色螢幕','手上握著剛從主機拔下的唯一電源線','拔掉手機充電線，主機仍插著電','送出正式版']]
+let day,risk,selected,left,work,seen,order,found,scene,stamp
+function popup(title,text,actions,loss=false){
+ $('modal').className=loss?'end':''
+ $('heading').textContent=title;$('body').textContent=text
+ $('choices').replaceChildren()
+ for(let [label,fn] of actions){let btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{$('modal').close();fn()};$('choices').append(btn)}
+ $('modal').showModal()
+}
+$('modal').oncancel=e=>e.preventDefault()
+function help(){popup('週五 18:00 才發薪','你是 iOS 工程師。每天早上，AI 都會複製一名同事。今天還是人類的同事，明天可能就換了。\n\n點座位，比對同一秒的螢幕與動作。只有一個人符合今日異常的兩個條件。重看筆記不耗時間。\n\n每天留兩格寫程式、交件。舉報或直接下班都會結束當天。風險累積到 3，公司就會把你的座位交給 AI。',[['回到座位',()=>{}]])}
+function start(){day=risk=found=0;morning()}
+function morning(){
+ order=[0,1,2,3];for(let i=3;i;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+ work=selected=0;left=8;seen=names.map(()=>[false,false]);scene=cases[day];stamp='09:'+['12','21','08','44','59'][day]+':17';draw()
+}
+function desk(i){
+ let color=['#7bc3ff','#ffac79','#baa0ec','#68c4ac'][i],hair=['#15192e','#813e48','#a1a7bd','#252339'][i]
+ return `<svg viewBox="0 0 220 115" shape-rendering="crispEdges">
+ <path fill="#343b59" d="M12 10H208V91H12Z"/><path fill="#191c2d" d="M25 41H95V99H25Z"/>
+ <path fill="${color}" d="M32 98V73H42V65H82V73H93V98Z"/>
+ <g class="head" style="animation-delay:-${i*.6}s"><path fill="${hair}" d="M35 24H43V16H80V22H89V${i%2?73:39}H35Z"/>
+ <path fill="#edac85" d="M43 34H82V60H75V68H50V60H43Z"/>
+ <path fill="${hair}" d="M35 44V23H85V34H62V40H52V44Z"/>
+ <path class="blink" fill="#1d1b2c" d="M57 46H61V52H57ZM74 46H78V52H74Z"/>
+ ${i===2?'<path stroke="#342942" fill="none" stroke-width="2" d="M52 44H65V54H52ZM70 44H83V54H70ZM65 48H70"/>':''}</g>
+ <path fill="#71617c" d="M6 90H214V108H6Z"/><path fill="#a691a1" d="M6 90H214V95H6Z"/>
+ <path fill="#101727" d="M101 31H184V83H149V91H161V95H124V91H136V83H101Z"/>
+ <path fill="#25394c" d="M106 36H179V77H106Z"/>
+ <path stroke="${color}" stroke-width="3" d="M112 43H139M119 51H166M119 59H147M112 67H131"/>
+ <path fill="#ffda85" d="M189 77H202V93H189Z"/><path fill="#d8c7ab" d="M53 89H110V94H53Z"/>
+ </svg>`
+}
+function draw(){
+ $('city').innerHTML='<circle cx="434" cy="41" r="26" fill="#ffdf9b"/>'+Array.from({length:21},(_,i)=>{let y=22+i*17%52;return `<rect x="${i*28}" y="${y}" width="26" height="70" fill="#414262"/><path stroke="#dfaf92" stroke-width="4" d="M${i*28+5} ${y+8}h5m5 0h5m-15 10h5"/>`}).join('')+'<path stroke="#161e31" stroke-width="8" d="M0 82H560M140 0V86M280 0V86M420 0V86"/>'
+ $('city').style.filter='brightness('+(.5+left/16)+')'
+ $('bar').innerHTML='<b>週'+'一二三四五'[day]+'　DAY 0'+(day+1)+'/05</b><span>行動 '+left+' / 8</span><span>進度 '+work+' / 2</span><em>取代風險 '+risk+' / 3</em>'
+ $('floor').innerHTML=names.map((name,i)=>`<button class="${i===selected?'active':''}" onclick="selected=${i};draw()">${desk(i)}${name}　<small>${seen[i].map(x=>x?'●':'○').join(' ')}</small></button>`).join('')
+ $('brief').innerHTML='<b>今日異常　/　'+scene[0]+'</b><br>'+scene[1]
+ $('who').textContent=names[selected]+' · '+roles[selected]
+ $('notes').innerHTML=[0,1].map(k=>'<div><b>'+stamp+'　'+['桌面快照','現場回放'][k]+'</b><br>'+(seen[selected][k]?clue(selected,k):'尚未調查')+'</div>').join('')
+ ;['peek','watch'].forEach((id,k)=>{$(id).disabled=!left||seen[selected][k]})
+ $('work').disabled=!left||work===2;$('work').textContent=['寫程式 · '+scene[6],'跑測試並交件','✓ 已交件'][work]
+}
+function clue(i,k){return scene[2+k*2+Number(i!==order[0]&&i!==order[k+1])]}
+function inspect(k){if(left&&!seen[selected][k]){seen[selected][k]=true;left--;draw()}}
+function codeTask(){if(left&&work<2){work++;left--;draw()}}
+function report(skip=false){
+ let i=skip?-1:selected
+ popup(skip?'今天不舉報？':'向 HR 舉報 '+names[i]+'？',(skip?'漏報會增加 1 點風險。':'誤報會增加 2 點風險。')+(work<2?'\n你還沒交件，另加 1 點風險。':'')+'\n送出後今天就結束了。',[['再想一下',()=>{}],['確認下班',()=>finish(i)]])
+}
+function finish(i){
+ let ai=order[0],ok=i===ai
+ if(ok)found++
+ risk+=(ok?0:i<0?1:2)+Number(work<2)
+ let msg=(ok?'HR 已移除偽人。':i<0?'你沒有通報。':'你舉報了真人。')+'\n'+names[ai]+'是今天的 AI。'+scene[4]+'，但'+scene[2]+'。\n'+(work<2?'主管記下了你未交件的紀錄。':'今日任務已交付。')+'風險 '+risk+' / 3。'
+ if(risk>=3)return popup('GAME OVER','你的門禁卡亮起紅燈。隔著玻璃，你看見另一個自己坐在你的位子上。\n「交接完成。我不需要薪水。」\n\n'+msg,[['重新入職',start]],true)
+ if(day===4)return popup('薪資已入帳　+$86,000',msg+'\n\n本週抓到 '+found+' / 5 名偽人。\n週五 18:01，你收到下週一的會議邀請。主持人是你，出席者也是你。',[['再過一週',start]])
+ popup(ok?'通報成立':'人資通知',msg,[['隔天上班 →',()=>{day++;morning()}]])
+}
+start()
+</script></html>
